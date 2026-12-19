@@ -4,3 +4,5 @@
 /target/
 /.gradle/
 /build/
+/.idea/
+/.kotlin/
