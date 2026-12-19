@@ -1,5 +1,12 @@
 name: CI
-on: [ push, pull_request ]
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+
+permissions:
+  contents: read
+
 jobs:
   test:
     name: test (JDK ${{ matrix.java }})
@@ -8,15 +15,32 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        java: [ '8', '11', '17' ] # We want to test on LTSs.
+        # The library targets Java 8, so test on every LTS from 8 up.
+        java: [ '8', '11', '17', '21', '25' ]
     steps:
-      - name: actions/setup-java@v3 (JDK ${{ matrix.java }})
-        uses: actions/setup-java@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          distribution: 'temurin'
+          persist-credentials: false
+
+      # JDK the tests run on (through a Gradle toolchain).
+      - name: Set up JDK ${{ matrix.java }} for tests
+        id: test-jdk
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
           java-version: ${{ matrix.java }}
-          architecture: x64
-      - uses: actions/checkout@v3
+
+      # JDK that runs Gradle (Gradle 9 needs 17+). Installed last so it becomes JAVA_HOME.
+      - name: Set up JDK 21 for Gradle
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          submodules: true
-      - run: ./gradlew build
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - run: >-
+          ./gradlew build
+          -PtestJavaVersion=${{ matrix.java }}
+          -Dorg.gradle.java.installations.paths=${{ steps.test-jdk.outputs.path }}
+          -Dorg.gradle.java.installations.auto-download=false

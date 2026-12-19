@@ -1,33 +1,38 @@
-# https://docs.github.com/en/actions/publishing-packages/publishing-java-packages-with-gradle
-name: Publish package to the Maven Central Repository
+# Publishes to Maven Central (Central Portal) when a GitHub release is published.
+# The release tag (e.g. 1.0.15) becomes the artifact version.
+name: Release
 on:
   release:
-    types: [ created ]
+    types: [ published ]
+
+permissions:
+  contents: read
+
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          submodules: true
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
 
-      - name: Set up Java
-        uses: actions/setup-java@v3
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          java-version: '17'
-          distribution: 'temurin'
+          distribution: temurin
+          java-version: '21'
 
-      - name: Show Version Number
-        id: version
-        run: |
-          echo "Version=${{ github.event.release.tag_name }}"
-      - name: Publish package
-        run: |
-          ./gradlew publish closeAndReleaseStagingRepository
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+
+      - name: Publish to Maven Central
+        run: ./gradlew build publishAndReleaseToMavenCentral --no-configuration-cache
         env:
-          MAVEN_USERNAME: ${{ secrets.OSSRH_USERNAME }}
-          MAVEN_PASSWORD: ${{ secrets.OSSRH_TOKEN }}
           LIB_VERSION: ${{ github.event.release.tag_name }}
-          ORG_GRADLE_PROJECT_signingKeyId: ${{ secrets.GPG_KEY_ID }}
-          ORG_GRADLE_PROJECT_signingKey: ${{ secrets.GPG_PRIVATE_KEY }}
-          ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.GPG_PASSWORD }}
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.GPG_KEY_ID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_PRIVATE_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_PASSWORD }}
