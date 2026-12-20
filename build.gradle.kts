@@ -1,103 +1,77 @@
 plugins {
-    id("java")
-    id("maven-publish")
-    id("signing")
-    id("com.github.spotbugs") version "5.0.14"
-    id("io.github.gradle-nexus.publish-plugin") version "1.3.0"
+    `java-library`
+    id("com.github.spotbugs") version "6.5.15"
+    id("com.vanniktech.maven.publish") version "0.37.0"
 }
-
-version = System.getenv("LIB_VERSION")
 
 group = "me.geso"
-
-description = """regexp-trie"""
-
-java {
-    sourceCompatibility = JavaVersion.VERSION_1_8
-    targetCompatibility = JavaVersion.VERSION_1_8
-    withJavadocJar()
-    withSourcesJar()
-}
+// Release builds get the version from the GitHub release tag (see .github/workflows/release.yml).
+version = System.getenv("LIB_VERSION") ?: "0.0.0-SNAPSHOT"
+description = "Trie based regexp generator"
 
 repositories {
-     mavenCentral()
+    mavenCentral()
 }
 
 dependencies {
-    testImplementation(platform("org.junit:junit-bom:5.9.3"))
+    testImplementation(platform("org.junit:junit-bom:5.14.5"))
     testImplementation("org.junit.jupiter:junit-jupiter")
-    testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-tasks.withType<Test> {
+// The library still targets Java 8 bytecode so existing users are not cut off.
+// Gradle itself needs JDK 17+ to run; javac's --release flag produces Java 8 class files.
+tasks.withType<JavaCompile>().configureEach {
+    options.release = 8
+    options.encoding = "UTF-8"
+    // Silence "source value 8 is obsolete" from newer JDKs.
+    options.compilerArgs.add("-Xlint:-options")
+}
+
+tasks.withType<Javadoc>().configureEach {
+    options.encoding = "UTF-8"
+}
+
+// CI runs the tests on each LTS JDK. Pass -PtestJavaVersion=8 (etc.) to run them on that JDK
+// through a Gradle toolchain instead of the JDK running Gradle.
+val testJavaVersion = providers.gradleProperty("testJavaVersion")
+
+tasks.test {
     useJUnitPlatform()
+    if (testJavaVersion.isPresent) {
+        javaLauncher = javaToolchains.launcherFor {
+            languageVersion = JavaLanguageVersion.of(testJavaVersion.get())
+        }
+    }
 }
 
-configure<PublishingExtension> {
-    publications {
-        create<MavenPublication>("mavenJava") {
-            from(components["java"])
+mavenPublishing {
+    publishToMavenCentral(automaticRelease = true)
+    signAllPublications()
 
-            pom {
-                name.set(project.name)
-                packaging = "jar"
-                if (project.description != null) {
-                    description.set(project.description)
-                } else {
-                    description.set("Trie based regexp generator")
-                }
-                url.set("https://github.com/tokuhirom/regexp-trie")
+    coordinates("me.geso", "regexp-trie", version.toString())
 
-                scm {
-                    url.set("scm:git@github.com:tokuhirom/regexp-trie.git")
-                    connection.set("scm:git@github.com:tokuhirom/regexp-trie.git")
-                    developerConnection.set("scm:git@github.com:tokuhirom/regexp-trie.git")
-                }
-                licenses {
-                    license {
-                        name.set("MIT License")
-                        url.set("https://www.opensource.org/licenses/mit-license.php")
-                    }
-                }
-                developers {
-                    developer {
-                        id.set("tokuhirom")
-                        name.set("Tokuhiro Matsuno")
-                        email.set("tokuhirom@gmail.com")
-                    }
-                }
+    pom {
+        name = "regexp-trie"
+        description = project.description
+        url = "https://github.com/tokuhirom/regexp-trie"
+        licenses {
+            license {
+                name = "MIT License"
+                url = "https://opensource.org/licenses/MIT"
             }
         }
-        repositories {
-            maven {
-                url = uri("https://oss.sonatype.org/service/local/staging/deploy/maven2/")
-                credentials {
-                    username = System.getenv("MAVEN_USERNAME")
-                    password = System.getenv("MAVEN_PASSWORD")
-                }
+        developers {
+            developer {
+                id = "tokuhirom"
+                name = "Tokuhiro Matsuno"
+                email = "tokuhirom@gmail.com"
             }
         }
-    }
-}
-
-val signingKeyId = rootProject.findProperty("signingKeyId") as String?
-val signingKey = rootProject.findProperty("signingKey") as String?
-val signingPassword = rootProject.findProperty("signingPassword") as String?
-
-signing {
-    if (System.getenv("CI") != null && signingKey != null) {
-        useInMemoryPgpKeys(signingKeyId, signingKey, signingPassword)
-        setRequired({true})
-        sign(publishing.publications["mavenJava"])
-    }
-}
-
-nexusPublishing {
-    repositories {
-        sonatype {
-            username.set(System.getenv("MAVEN_USERNAME"))
-            password.set(System.getenv("MAVEN_PASSWORD"))
+        scm {
+            url = "https://github.com/tokuhirom/regexp-trie"
+            connection = "scm:git:https://github.com/tokuhirom/regexp-trie.git"
+            developerConnection = "scm:git:ssh://git@github.com/tokuhirom/regexp-trie.git"
         }
     }
 }
-

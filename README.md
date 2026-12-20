@@ -20,10 +20,15 @@ It builds a trie-ized regexp as above.
 
 You can only add plain strings into regular expression. You can't use meta characters in it. `a+b` is treated as `a\+b`, not "more than one a's followed by b".
 
-## Using with Maven
+## Installation
 
-This artifact is available on maven central.
-You need to add following snippet into your pom.xml.
+This artifact is available on Maven Central. It requires Java 8 or later.
+
+Gradle:
+
+    implementation("me.geso:regexp-trie:LATEST_VERSION")
+
+Maven:
 
     <dependency>
       <groupId>me.geso</groupId>

@@ -118,10 +118,25 @@ class CharTrie {
 	}
 }
 
+/**
+ * Builds a single regular expression that matches any of the added strings,
+ * sharing common prefixes in a trie.
+ */
 public class RegexpTrie {
 
 	private final CharTrie trie = new CharTrie();
 
+	/**
+	 * Creates an empty trie.
+	 */
+	public RegexpTrie() {
+	}
+
+	/**
+	 * Adds a literal string. Regular expression meta characters are quoted.
+	 *
+	 * @param str the string to match
+	 */
 	public void add(String str) {
 		CharTrie ref = this.trie;
 		for (int i = 0; i < str.length(); ++i) {
@@ -134,6 +149,11 @@ public class RegexpTrie {
 		ref.put("", null); // [ "": null ] as terminator
 	}
 
+	/**
+	 * Returns a regular expression that matches any of the added strings.
+	 *
+	 * @return the regular expression
+	 */
 	public String regexp() {
 		return this.trie.regexp();
 	}
