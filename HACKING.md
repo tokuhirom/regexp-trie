@@ -12,10 +12,16 @@ To run the tests on another JDK (CI does this for every LTS from 8 up):
 
 ## Release Flow
 
-1. Create and publish a GitHub release whose tag is the new version (e.g. `1.0.15`, no `v` prefix).
-2. `.github/workflows/release.yml` builds the artifacts with that version, signs them and
-   publishes them to Maven Central through the Central Portal
-   (`./gradlew publishAndReleaseToMavenCentral`).
+Releases are driven by [tagpr](https://github.com/Songmu/tagpr) with the default `GITHUB_TOKEN`.
+
+1. Every push to `master` makes tagpr open or update a release PR that bumps the version
+   (tags are plain versions such as `1.0.15`, no `v` prefix) and updates `CHANGELOG.md`.
+   Add the `tagpr:minor` or `tagpr:major` label to it for a bigger bump.
+2. Merging the release PR makes tagpr push the tag and call `.github/workflows/release.yml`,
+   which signs the artifacts, publishes them to Maven Central through the Central Portal
+   (`./gradlew publishAndReleaseToMavenCentral`) and then creates the GitHub release.
+3. If publishing fails, fix the cause and run the Release workflow by hand
+   (Actions → Release → Run workflow) with the same tag.
 
 The workflow needs these repository secrets:
 

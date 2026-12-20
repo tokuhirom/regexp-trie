@@ -3,6 +3,8 @@ on:
   push:
     branches: [ master ]
   pull_request:
+  # tagpr dispatches this for its release PR (PRs made with GITHUB_TOKEN fire no pull_request event).
+  workflow_dispatch:
 
 permissions:
   contents: read

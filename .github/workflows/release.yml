@@ -1,12 +1,23 @@
-# Publishes to Maven Central (Central Portal) when a GitHub release is published.
-# The release tag (e.g. 1.0.15) becomes the artifact version.
+# Publishes to Maven Central (Central Portal), then creates the GitHub release.
+# Called by tagpr.yml after it pushes a tag; can also be run by hand for an existing tag.
+# The tag (e.g. 1.0.15) becomes the artifact version.
 name: Release
 on:
-  release:
-    types: [ published ]
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. 1.0.15)'
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. 1.0.15)'
+        required: true
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   publish:
@@ -15,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -30,9 +41,22 @@ jobs:
       - name: Publish to Maven Central
         run: ./gradlew build publishAndReleaseToMavenCentral --no-configuration-cache
         env:
-          LIB_VERSION: ${{ github.event.release.tag_name }}
+          LIB_VERSION: ${{ inputs.tag }}
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.GPG_KEY_ID }}
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_PRIVATE_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_PASSWORD }}
+
+      # Immutable Releases: the release has no assets (artifacts live on Maven Central),
+      # so it is created and published in one step, after publishing succeeded.
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists"
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$TAG"
+          fi
