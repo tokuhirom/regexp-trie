@@ -4,6 +4,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # JUnit 6 requires Java 17, but the tests must keep running on Java 8 (the library targets Java 8).
+      - dependency-name: "org.junit:junit-bom"
+        update-types: [ "version-update:semver-major" ]
   - package-ecosystem: github-actions
     directory: /
     schedule:
